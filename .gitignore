@@ -1,0 +1,15 @@
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+**/playwright-report/
+**/test-results/
+*.log
+.mvn/wrapper/maven-wrapper.jar
+.DS_Store
+**/*.tsbuildinfo

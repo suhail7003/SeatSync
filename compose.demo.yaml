@@ -1,0 +1,24 @@
+# Combine with compose.yaml for the local-only, seeded complete demo.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SEATSYNC_DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-seatsync}
+      POSTGRES_USER: ${POSTGRES_USER:-seatsync}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-seatsync-local-only}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "127.0.0.1:${SEATSYNC_WEB_PORT:-8088}:80"
+    depends_on:
+      - api
+    restart: unless-stopped

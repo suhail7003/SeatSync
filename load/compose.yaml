@@ -1,0 +1,19 @@
+# Isolated load-test database. It is separate from SeatSync's normal demo database.
+services:
+  db:
+    image: postgres:16.6
+    environment:
+      POSTGRES_DB: seatsync_bench
+      POSTGRES_USER: seatsync_bench
+      POSTGRES_PASSWORD: seatsync-bench-local-only
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - benchmark-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seatsync_bench -d seatsync_bench"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  benchmark-db:

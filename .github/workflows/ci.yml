@@ -1,0 +1,56 @@
+name: SeatSync CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Backend tests (disposable PostgreSQL containers)
+        run: sh ./mvnw -B -ntp test
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+      - name: Build frontend
+        working-directory: web
+        run: npm run build
+      - name: Build complete demo images
+        run: docker compose -f compose.yaml -f compose.demo.yaml build
+      - name: Install browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Start demo database
+        run: docker compose up -d --wait
+      - name: Start demo API
+        run: |
+          sh ./mvnw -B -ntp spring-boot:run -Dspring-boot.run.profiles=local > /tmp/seatsync-api.log 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/api/events > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/seatsync-api.log
+          exit 1
+      - name: Two-browser smoke tests
+        working-directory: web
+        run: npm run test:e2e
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/seatsync-api.log || true
+      - name: Stop demo database
+        if: always()
+        run: docker compose down
